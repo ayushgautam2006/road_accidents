@@ -122,7 +122,7 @@ export default function HomePage() {
   // Sync user location to backend when authenticated
   useEffect(() => {
     if (token && userLocation) {
-      updateUserLocation(userLocation, token).catch(() => {});
+      updateUserLocation(userLocation, token).catch(() => { });
     }
   }, [token, userLocation]);
 
@@ -285,11 +285,10 @@ export default function HomePage() {
           <button
             type="button"
             onClick={handleEnablePush}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
-              pushEnabled
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${pushEnabled
                 ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
                 : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-            }`}
+              }`}
           >
             {pushEnabled ? <Bell className="h-3.5 w-3.5" /> : <BellOff className="h-3.5 w-3.5" />}
             {pushEnabled ? 'Alerts On' : 'Enable Alerts'}
@@ -352,11 +351,10 @@ export default function HomePage() {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span
-                    className={`inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
-                      selectedIncident.type === 'accident'
+                    className={`inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase ${selectedIncident.type === 'accident'
                         ? 'bg-red-500/20 text-red-300'
                         : 'bg-amber-500/20 text-amber-300'
-                    }`}
+                      }`}
                   >
                     {selectedIncident.type} • {selectedIncident.severity}
                   </span>
@@ -417,11 +415,10 @@ export default function HomePage() {
                       setCenter(inc.location.coordinates);
                       loadNearbyData(inc.location.coordinates);
                     }}
-                    className={`w-full rounded-lg border p-2.5 text-left transition ${
-                      selectedIncident?._id === inc._id
+                    className={`w-full rounded-lg border p-2.5 text-left transition ${selectedIncident?._id === inc._id
                         ? 'border-red-500 bg-slate-800'
                         : 'border-slate-800 bg-slate-900 hover:border-slate-700'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold uppercase text-red-400">
@@ -523,3 +520,7 @@ export default function HomePage() {
     </div>
   );
 }
+
+
+
+
