@@ -16,6 +16,7 @@ import {
   type GeoCoordinates,
   type Hospital,
   type Incident,
+  type PoliceStation,
   type RouteResult,
 } from '@/lib/types';
 
@@ -24,6 +25,7 @@ interface RoadMapProps {
   userLocation: GeoCoordinates | null;
   incidents: Incident[];
   hospitals: Hospital[];
+  policeStations: PoliceStation[];
   selectedIncident: Incident | null;
   activeRoute: RouteResult | null;
   pickMode: boolean;
@@ -61,6 +63,7 @@ export default function RoadMap({
   userLocation,
   incidents,
   hospitals,
+  policeStations,
   selectedIncident,
   activeRoute,
   pickMode,
@@ -164,6 +167,33 @@ export default function RoadMap({
                     Call {hospital.phone}
                   </a>
                 )}
+              </div>
+            </Popup>
+          </CircleMarker>
+        ))}
+
+        {policeStations.map((ps) => (
+          <CircleMarker
+            key={ps.id}
+            center={toLeafletLatLng(ps.coordinates)}
+            radius={8}
+            pathOptions={{
+              color: '#ffffff',
+              weight: 2,
+              fillColor: '#6366f1',
+              fillOpacity: 0.95,
+            }}
+          >
+            <Popup>
+              <div className="text-slate-900">
+                <p className="font-semibold text-sm">{ps.name}</p>
+                <p className="text-xs text-slate-600">Police Station • {ps.distanceKm} km away</p>
+                <a
+                  href={`tel:${ps.phone || '112'}`}
+                  className="mt-1 inline-block text-xs font-semibold text-indigo-700 underline"
+                >
+                  Call {ps.phone || '112'}
+                </a>
               </div>
             </Popup>
           </CircleMarker>

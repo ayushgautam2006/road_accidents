@@ -3,7 +3,9 @@ import mongoose from 'mongoose';
 import { requireAuth, type AuthenticatedRequest } from '../middleware/auth.js';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 import { Incident, type IIncident } from '../models/Incident.js';
+import { User } from '../models/User.js';
 import { buildNearSphereQuery } from '../services/geoService.js';
+import { computePriorityScore } from '../services/priorityScoreService.js';
 import { notifyNearbyUsers } from '../services/pushService.js';
 import {
   emitIncidentCreated,
@@ -63,9 +65,19 @@ incidentsRouter.post(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { type, severity, description, coordinates, address } = req.body;
+      const reporter = await User.findById(req.user!.userId).select('trustScore');
+      const now = new Date();
+      const priorityScore = computePriorityScore({
+        severity,
+        reporterTrustScore: reporter?.trustScore ?? 50,
+        createdAt: now,
+        now,
+      });
+
       const incident = await Incident.create({
         type,
         severity,
+        priorityScore,
         description,
         address,
         location: {
@@ -109,6 +121,8 @@ incidentsRouter.get(
 
       const filter: Record<string, unknown> = {
         location: buildNearSphereQuery([lng, lat], radiusKm),
+        verifiedResolved: { $ne: true },
+        reviewStatus: { $ne: 'rejected' },
       };
 
       if (status !== 'all') {

@@ -2,6 +2,7 @@ import webpush, { type PushSubscription } from 'web-push';
 import { getEnv } from '../config/env.js';
 import { User, type PushSubscriptionRecord } from '../models/User.js';
 import { buildGeoWithinQuery } from './geoService.js';
+import { getSettings } from './settingsService.js';
 
 export interface IncidentPushPayload {
   incidentId: string;
@@ -74,16 +75,18 @@ export async function sendPushToSubscriptions(
 export async function notifyNearbyUsers(
   payload: IncidentPushPayload,
   excludeUserId: string,
-  searchRadiusKm = 10
+  searchRadiusKm?: number
 ): Promise<{ sent: number; failed: number; removed: number }> {
   if (!ensureVapidConfigured()) {
     return { sent: 0, failed: 0, removed: 0 };
   }
 
+  const resolvedRadiusKm = searchRadiusKm ?? (await getSettings()).notificationRadiusKm;
+
   const nearbyUsers = await User.find({
     _id: { $ne: excludeUserId },
     'pushSubscriptions.0': { $exists: true },
-    lastKnownLocation: buildGeoWithinQuery(payload.coordinates, searchRadiusKm),
+    lastKnownLocation: buildGeoWithinQuery(payload.coordinates, resolvedRadiusKm),
   }).select('_id pushSubscriptions');
 
   const targets: Array<{ userId: string; subscription: PushSubscriptionRecord }> = [];

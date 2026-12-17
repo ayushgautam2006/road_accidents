@@ -14,7 +14,7 @@ import {
   MapPin,
   Navigation,
   PhoneCall,
-  RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 import { io } from 'socket.io-client';
 import { AuthModal } from '@/components/AuthModal';
@@ -25,6 +25,7 @@ import {
   fetchMe,
   fetchNearbyHospitals,
   fetchNearbyIncidents,
+  fetchNearbyPoliceStations,
   resolveIncident,
   respondToIncident,
   savePushSubscription,
@@ -35,6 +36,7 @@ import type {
   GeoCoordinates,
   Hospital,
   Incident,
+  PoliceStation,
   RouteResult,
   UserProfile,
 } from '@/lib/types';
@@ -51,6 +53,7 @@ export default function HomePage() {
   const [userLocation, setUserLocation] = useState<GeoCoordinates | null>(null);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [hospitals, setHospitals] = useState<Hospital[]>([]);
+  const [policeStations, setPoliceStations] = useState<PoliceStation[]>([]);
   const [selectedIncident, setSelectedIncident] = useState<Incident | null>(null);
   const [activeRoute, setActiveRoute] = useState<RouteResult | null>(null);
 
@@ -66,16 +69,47 @@ export default function HomePage() {
 
   const loadNearbyData = useCallback(async (coords: GeoCoordinates) => {
     try {
-      const [incList, hospList] = await Promise.all([
+      const [incList, hospList, policeList] = await Promise.all([
         fetchNearbyIncidents(coords, 15).catch(() => [] as Incident[]),
         fetchNearbyHospitals(coords, 5000).catch(() => [] as Hospital[]),
+        fetchNearbyPoliceStations(coords, 5000).catch(() => [] as PoliceStation[]),
       ]);
       setIncidents(incList);
-      setHospitals(hospList);
+      setHospitals(hospList.slice(0, 5));
+      setPoliceStations(policeList.slice(0, 5));
     } catch (err) {
       console.error('Failed to load nearby data:', err);
     }
   }, []);
+
+  const locateUser = useCallback(() => {
+    if (!navigator.geolocation) {
+      setStatusMessage('Location services are not supported by this browser.');
+      setIncidents([]);
+      setHospitals([]);
+      setPoliceStations([]);
+      return;
+    }
+
+    setStatusMessage('Locating you for the nearest hospitals...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const coords: GeoCoordinates = [pos.coords.longitude, pos.coords.latitude];
+        setUserLocation(coords);
+        setCenter(coords);
+        setReportCoords(coords);
+        setStatusMessage('Using your current location.');
+        loadNearbyData(coords);
+      },
+      () => {
+        setStatusMessage('Location access unavailable. Allow location to find facilities near you.');
+        setIncidents([]);
+        setHospitals([]);
+        setPoliceStations([]);
+      },
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+    );
+  }, [loadNearbyData]);
 
   // Load saved token & register service worker
   useEffect(() => {
@@ -99,25 +133,8 @@ export default function HomePage() {
 
   // Get user geolocation
   useEffect(() => {
-    if (!navigator.geolocation) {
-      loadNearbyData(DEFAULT_CENTER);
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const coords: GeoCoordinates = [pos.coords.longitude, pos.coords.latitude];
-        setUserLocation(coords);
-        setCenter(coords);
-        setReportCoords(coords);
-        loadNearbyData(coords);
-      },
-      () => {
-        loadNearbyData(DEFAULT_CENTER);
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }, [loadNearbyData]);
+    locateUser();
+  }, [locateUser]);
 
   // Sync user location to backend when authenticated
   useEffect(() => {
@@ -146,6 +163,10 @@ export default function HomePage() {
     socket.on('incident:created', upsertIncident);
     socket.on('incident:responder_joined', upsertIncident);
     socket.on('incident:resolved', upsertIncident);
+    socket.on('incident:removed', ({ id }: { id: string }) => {
+      setIncidents((prev) => prev.filter((i) => i._id !== id));
+      setSelectedIncident((prev) => (prev?._id === id ? null : prev));
+    });
 
     return () => {
       socket.disconnect();
@@ -224,7 +245,7 @@ export default function HomePage() {
   }
 
   async function handleRouteToHospital(hospital: Hospital) {
-    const origin = selectedIncident?.location.coordinates ?? userLocation ?? center;
+    const origin = userLocation ?? center;
     try {
       const route = await fetchDrivingRoute(origin, hospital.coordinates);
       setActiveRoute(route);
@@ -331,11 +352,11 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => loadNearbyData(userLocation ?? center)}
-              title="Refresh nearby incidents & hospitals"
+              onClick={locateUser}
+              title="Use my current location and refresh nearby incidents and hospitals"
               className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-slate-300 hover:bg-slate-700"
             >
-              <RefreshCw className="h-4 w-4" />
+              <MapPin className="h-4 w-4" />
             </button>
           </div>
 
@@ -435,39 +456,74 @@ export default function HomePage() {
             )}
           </section>
 
-          {/* Nearest Hospitals */}
+          {/* Nearest Hospitals (Top 5) */}
           <section>
             <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
               <Cross className="h-3.5 w-3.5 text-emerald-400" />
-              Nearest Hospitals ({hospitals.length})
+              Top {Math.min(5, hospitals.length || 5)} Nearest Hospitals
             </h2>
-            {hospitals.length === 0 ? (
-              <p className="rounded-lg border border-slate-800 bg-slate-900 p-3 text-xs text-slate-400">
-                No hospitals loaded for this area yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {hospitals.slice(0, 6).map((h) => (
-                  <div
-                    key={h.id}
-                    className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900 p-2.5"
+            <div className="space-y-2">
+              {hospitals.slice(0, 5).map((h) => (
+                <div
+                  key={h.id}
+                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900 p-2.5"
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="truncate text-xs font-semibold text-white">{h.name}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {h.distanceKm} km away{h.phone ? ` • ${h.phone}` : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleRouteToHospital(h)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-600/20 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-600/30"
                   >
-                    <div className="min-w-0 pr-2">
-                      <p className="truncate text-xs font-semibold text-white">{h.name}</p>
-                      <p className="text-[11px] text-slate-400">{h.distanceKm} km away</p>
-                    </div>
+                    <Navigation className="h-3 w-3" />
+                    Route
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Nearest Police Stations */}
+          <section>
+            <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <ShieldAlert className="h-3.5 w-3.5 text-indigo-400" />
+              Nearby Police Stations ({policeStations.length})
+            </h2>
+            <div className="space-y-2">
+              {policeStations.slice(0, 5).map((ps) => (
+                <div
+                  key={ps.id}
+                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-900 p-2.5"
+                >
+                  <div className="min-w-0 pr-2">
+                    <p className="truncate text-xs font-semibold text-white">{ps.name}</p>
+                    <p className="text-[11px] text-slate-400">
+                      {ps.distanceKm} km away • {ps.phone || '112'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <a
+                      href={`tel:${ps.phone || '112'}`}
+                      className="rounded bg-indigo-600/20 px-2 py-1 text-[11px] font-semibold text-indigo-300 hover:bg-indigo-600/30"
+                    >
+                      Call
+                    </a>
                     <button
                       type="button"
-                      onClick={() => handleRouteToHospital(h)}
-                      className="inline-flex shrink-0 items-center gap-1 rounded bg-emerald-600/20 px-2 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-600/30"
+                      onClick={() => handleRouteToHospital(ps)}
+                      className="inline-flex items-center gap-1 rounded bg-slate-800 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700"
                     >
                       <Navigation className="h-3 w-3" />
                       Route
                     </button>
                   </div>
-                ))}
-              </div>
-            )}
+                </div>
+              ))}
+            </div>
           </section>
         </aside>
 
@@ -478,6 +534,7 @@ export default function HomePage() {
             userLocation={userLocation}
             incidents={incidents}
             hospitals={hospitals}
+            policeStations={policeStations}
             selectedIncident={selectedIncident}
             activeRoute={activeRoute}
             pickMode={pickMode}

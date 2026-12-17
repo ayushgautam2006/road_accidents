@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getDrivingRoute, parseOsrmRoute } from '../src/services/osrmService.js';
-import { parseOverpassHospitals } from '../src/services/overpassService.js';
+import {
+  findNearbyHospitals,
+  findNearbyPoliceStations,
+  parseOverpassHospitals,
+} from '../src/services/overpassService.js';
 import { sendPushToSubscriptions } from '../src/services/pushService.js';
 
 describe('Push, Overpass, and OSRM services', () => {
@@ -114,5 +118,77 @@ describe('Push, Overpass, and OSRM services', () => {
     expect(() => parseOsrmRoute({ code: 'NoRoute', routes: [] })).toThrow(
       'No route found from OSRM'
     );
+  });
+
+  it('returns no hospitals instead of distant static fallbacks when Overpass is unavailable', async () => {
+    const failingFetch = vi.fn().mockRejectedValue(new Error('Network down')) as unknown as typeof fetch;
+    const hospitals = await findNearbyHospitals(77.209, 28.6139, 5000, failingFetch);
+    expect(hospitals).toEqual([]);
+  });
+
+  it('does not mix distant fallback hospitals into live Overpass results', async () => {
+    const liveFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        elements: [
+          {
+            id: 301,
+            type: 'node',
+            lat: 28.615,
+            lon: 77.211,
+            tags: { name: 'Nearby Live Hospital', amenity: 'hospital' },
+          },
+          {
+            id: 302,
+            type: 'node',
+            lat: 28.62,
+            lon: 77.218,
+            tags: { name: 'Second Live Hospital', amenity: 'hospital' },
+          },
+        ],
+      }),
+    }) as unknown as typeof fetch;
+
+    const hospitals = await findNearbyHospitals(77.209, 28.6139, 5000, liveFetch);
+    expect(hospitals).toHaveLength(2);
+    expect(hospitals.every((hospital) => !hospital.isFallback)).toBe(true);
+  });
+
+  it('returns nearby police stations from Overpass and no static fallbacks when unavailable', async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        elements: [
+          {
+            id: 201,
+            type: 'node',
+            lat: 28.615,
+            lon: 77.211,
+            tags: { name: 'Connaught Place Police Station', amenity: 'police', phone: '100' },
+          },
+          {
+            id: 202,
+            type: 'way',
+            center: { lat: 28.625, lon: 77.22 },
+            tags: { name: 'Parliament Street PS', amenity: 'police' },
+          },
+          {
+            id: 203,
+            type: 'node',
+            lat: 28.63,
+            lon: 77.225,
+            tags: { name: 'Barakhamba PS', amenity: 'police' },
+          },
+        ],
+      }),
+    }) as unknown as typeof fetch;
+
+    const stations = await findNearbyPoliceStations(77.209, 28.6139, 5000, mockFetch);
+    expect(stations).toHaveLength(3);
+    expect(stations[0].name).toBe('Connaught Place Police Station');
+
+    const failingFetch = vi.fn().mockRejectedValue(new Error('Timeout')) as unknown as typeof fetch;
+    const fallbackStations = await findNearbyPoliceStations(77.209, 28.6139, 5000, failingFetch);
+    expect(fallbackStations).toEqual([]);
   });
 });

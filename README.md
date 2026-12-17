@@ -28,7 +28,13 @@ npx web-push generate-vapid-keys
 - Copy `backend/.env.example` to `backend/.env` and set `JWT_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `MONGODB_URI`.
 - Copy `frontend/.env.example` to `frontend/.env.local` and set `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (matching the backend public VAPID key).
 
-### 4. Run Backend & Frontend
+### 4. Seed Initial Superadmin (Optional)
+```bash
+cd backend
+npm run seed:admin
+```
+
+### 5. Run Backend & Frontend
 ```bash
 # Terminal 1: Backend (http://localhost:4000)
 cd backend
@@ -67,6 +73,27 @@ npm run dev
 ### Emergency Services
 - `GET /api/emergency/hospitals?lng=&lat=&radiusMeters=` — Nearest hospitals/clinics via Overpass API
 - `GET /api/emergency/route?fromLng=&fromLat=&toLng=&toLat=` — Driving route & ETA via OSRM API
+
+### Admin Backend (Isolated JWT + RBAC: `analyst` | `moderator` | `superadmin`)
+- `POST /api/admin/auth/login` — Admin login (IP rate-limited, 15m lockout after 5 failures, optional `totpCode`, sets `httpOnly` refresh cookie)
+- `POST /api/admin/auth/refresh` — Refresh short-lived admin access token
+- `POST /api/admin/auth/logout` — Clear refresh cookie
+- `POST /api/admin/auth/totp/setup` & `/totp/enable` — Superadmin TOTP 2FA setup & activation (`otplib`)
+- `GET /api/admin/reports` — Filterable, searchable, priority-sorted report queue with cursor pagination (`analyst`+)
+- `GET /api/admin/reports/:id` — Full report picture, reporter trust summary, nearby similar reports (<200m), audit history (`analyst`+)
+- `PATCH /api/admin/reports/:id/review` — Review & override `adminSeverity` without mutating original `severity` (`moderator`+)
+- `POST /api/admin/reports/bulk` — Bulk approve/reject/flag up to 100 reports (`moderator`+)
+- `POST /api/admin/reports/:id/merge` — Merge duplicate report into `targetId` (`moderator`+)
+- `GET /api/admin/users`, `GET /api/admin/users/:id` — User list/details with masked phone PII for non-superadmins (`analyst`+)
+- `PATCH /api/admin/users/:id` — Ban/unban with reason & adjust `trustScore` (`moderator`+)
+- `GET /api/admin/audit-logs` — Append-only audit log query (`superadmin` only)
+- `GET /api/admin/stats/overview`, `/timeseries`, `/severity-breakdown`, `/by-region` — Analytics (`analyst`+)
+- `GET /api/admin/export/reports.csv` — CSV export with PII masking (`moderator`+)
+- `GET/PATCH /api/admin/settings` — Cached system settings (`superadmin` only)
+- `GET/POST/PATCH /api/admin/accounts` — Admin account management (`superadmin` only)
+- Socket.IO `/admin` namespace (JWT-authenticated) emits `report:new`, `report:reviewed`, and `user:banned`.
+
+See [backend/requests.http](backend/requests.http) for ready-to-run HTTP examples.
 
 ---
 

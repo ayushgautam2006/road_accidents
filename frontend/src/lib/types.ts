@@ -52,7 +52,10 @@ export interface Hospital {
   address?: string;
   coordinates: GeoCoordinates;
   distanceKm: number;
+  isFallback?: boolean;
 }
+
+export type PoliceStation = Hospital;
 
 export interface RouteResult {
   distanceMeters: number;

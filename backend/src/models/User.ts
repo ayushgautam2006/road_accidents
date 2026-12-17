@@ -19,6 +19,10 @@ export interface IUser extends Document {
   passwordHash: string;
   phone?: string;
   alertRadiusKm: number;
+  trustScore: number;
+  isBanned: boolean;
+  bannedReason?: string;
+  bannedAt?: Date;
   lastKnownLocation?: GeoPoint;
   pushSubscriptions: PushSubscriptionRecord[];
   createdAt: Date;
@@ -69,6 +73,10 @@ const userSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true },
     phone: { type: String, trim: true },
     alertRadiusKm: { type: Number, default: 5, min: 0.5, max: 50 },
+    trustScore: { type: Number, default: 50, min: 0, max: 100 },
+    isBanned: { type: Boolean, default: false, index: true },
+    bannedReason: { type: String, trim: true },
+    bannedAt: { type: Date },
     lastKnownLocation: { type: geoPointSchema, required: false },
     pushSubscriptions: { type: [pushSubscriptionSchema], default: [] },
   },

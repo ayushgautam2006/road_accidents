@@ -4,6 +4,7 @@ import type {
   Incident,
   IncidentSeverity,
   IncidentType,
+  PoliceStation,
   RouteResult,
   UserProfile,
 } from './types';
@@ -152,6 +153,16 @@ export async function fetchNearbyHospitals(
     `/api/emergency/hospitals?lng=${lng}&lat=${lat}&radiusMeters=${radiusMeters}`
   );
   return data.hospitals;
+}
+
+export async function fetchNearbyPoliceStations(
+  [lng, lat]: GeoCoordinates,
+  radiusMeters = 5000
+): Promise<PoliceStation[]> {
+  const data = await request<{ policeStations: PoliceStation[] }>(
+    `/api/emergency/police?lng=${lng}&lat=${lat}&radiusMeters=${radiusMeters}`
+  );
+  return data.policeStations;
 }
 
 export async function fetchDrivingRoute(

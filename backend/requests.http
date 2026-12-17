@@ -1,0 +1,151 @@
+@baseUrl = http://localhost:4000
+@userToken = replace-with-user-jwt
+@adminToken = replace-with-admin-jwt
+
+### Health Check
+GET {{baseUrl}}/api/health
+
+### Public: Register User
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Aarav Sharma",
+  "email": "aarav@example.com",
+  "password": "Password123!",
+  "phone": "+91 9876543212"
+}
+
+### Public: Report Incident
+POST {{baseUrl}}/api/incidents
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "type": "accident",
+  "severity": "high",
+  "description": "Two-wheeler collision near Connaught Place",
+  "coordinates": [77.2167, 28.6315],
+  "address": "Connaught Place, New Delhi"
+}
+
+### Admin: Login
+POST {{baseUrl}}/api/admin/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@roadalert.in",
+  "password": "ChangeMeStrongAdminPass123!"
+}
+
+### Admin: Refresh Access Token (uses httpOnly cookie)
+POST {{baseUrl}}/api/admin/auth/refresh
+
+### Admin: Logout
+POST {{baseUrl}}/api/admin/auth/logout
+
+### Admin: TOTP 2FA Setup (superadmin)
+POST {{baseUrl}}/api/admin/auth/totp/setup
+Authorization: Bearer {{adminToken}}
+
+### Admin: TOTP 2FA Enable (superadmin)
+POST {{baseUrl}}/api/admin/auth/totp/enable
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "totpCode": "123456"
+}
+
+### Admin: List Reports (sorted by priorityScore)
+GET {{baseUrl}}/api/admin/reports?reviewStatus=pending&sortBy=priorityScore&sortOrder=desc&limit=20
+Authorization: Bearer {{adminToken}}
+
+### Admin: Get Full Report Picture
+GET {{baseUrl}}/api/admin/reports/REPORT_ID
+Authorization: Bearer {{adminToken}}
+
+### Admin: Review Report (moderator+)
+PATCH {{baseUrl}}/api/admin/reports/REPORT_ID/review
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "reviewStatus": "approved",
+  "adminSeverity": "critical",
+  "flags": ["needs_followup"],
+  "notes": "Verified severe collision; ambulance dispatched."
+}
+
+### Admin: Bulk Action (moderator+, max 100)
+POST {{baseUrl}}/api/admin/reports/bulk
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "ids": ["REPORT_ID_1", "REPORT_ID_2"],
+  "action": "approve"
+}
+
+### Admin: Merge Duplicate Report (moderator+)
+POST {{baseUrl}}/api/admin/reports/SOURCE_ID/merge
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "targetId": "TARGET_ID"
+}
+
+### Admin: List Users (PII phone masked unless superadmin)
+GET {{baseUrl}}/api/admin/users?banned=false
+Authorization: Bearer {{adminToken}}
+
+### Admin: Ban User / Adjust Trust Score (moderator+)
+PATCH {{baseUrl}}/api/admin/users/USER_ID
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isBanned": true,
+  "bannedReason": "Repeated spam reports",
+  "trustScore": 10
+}
+
+### Admin: Audit Logs (superadmin only, append-only)
+GET {{baseUrl}}/api/admin/audit-logs?page=1&limit=50
+Authorization: Bearer {{adminToken}}
+
+### Admin: Analytics Overview
+GET {{baseUrl}}/api/admin/stats/overview
+Authorization: Bearer {{adminToken}}
+
+### Admin: Analytics Timeseries
+GET {{baseUrl}}/api/admin/stats/timeseries?metric=reports&interval=day
+Authorization: Bearer {{adminToken}}
+
+### Admin: Severity Breakdown & By Region
+GET {{baseUrl}}/api/admin/stats/severity-breakdown
+Authorization: Bearer {{adminToken}}
+
+###
+GET {{baseUrl}}/api/admin/stats/by-region
+Authorization: Bearer {{adminToken}}
+
+### Admin: Export Reports CSV (moderator+)
+GET {{baseUrl}}/api/admin/export/reports.csv
+Authorization: Bearer {{adminToken}}
+
+### Admin: System Settings (superadmin only)
+GET {{baseUrl}}/api/admin/settings
+Authorization: Bearer {{adminToken}}
+
+###
+PATCH {{baseUrl}}/api/admin/settings
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "notificationRadiusKm": 12,
+  "incidentExpiryHours": 24,
+  "shadowBanTrustThreshold": 15
+}
